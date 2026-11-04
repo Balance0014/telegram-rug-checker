@@ -1,0 +1,38 @@
+name = "telegram-rug-checker"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+# Create these once and paste the IDs here (see README):
+#   npx wrangler kv namespace create KV
+#   npx wrangler d1 create rug-checker
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rug-checker"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Optional: a one- or two-sentence summary added to fresh checks, from Workers AI.
+# Delete these two lines to turn it off.
+[ai]
+binding = "AI"
+
+# The watch job checks watched tokens every 2 minutes.
+[triggers]
+crons = ["*/2 * * * *"]
+
+[vars]
+# Per-user daily limit on fresh checks ("0" = no limit). Cached results don't count.
+DAILY_LIMIT = "0"
+# Tokens one chat can watch at once.
+WATCH_LIMIT = "5"
+# Set to "off" to skip the AI summary even with the binding above.
+AI_SUMMARY = "on"
+# Your bot's username, for links. Leave it out and it's looked up with getMe once a day.
+# BOT_USERNAME = "yourbot"
+
+# Secrets (never put these in this file):
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN
+#   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET

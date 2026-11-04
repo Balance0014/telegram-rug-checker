@@ -1,0 +1,17 @@
+{
+  "name": "telegram-rug-checker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Telegram bot on Cloudflare Workers that checks a token before you buy and watches its liquidity after.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/bot.test.mjs",
+    "deploy": "wrangler deploy",
+    "webhook": "node scripts/set-webhook.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
