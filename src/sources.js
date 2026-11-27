@@ -102,11 +102,16 @@ export async function honeypotIs(token, chain) {
   };
 }
 
-// Pick the pair to report on: drop pools whose price is more than 10x off the median
-// (one stale pool can make market cap wrong by orders of magnitude), then take the deepest
-// pool on a supported chain.
+// Pick the pair to report on: keep pools on supported chains, drop pools whose price is more than
+// 10x off their median (one stale pool can make market cap wrong by orders of magnitude), then take
+// the deepest. Supported chains go first because forks such as PulseChain copy Ethereum token
+// addresses: on 2026-11-27 PEPE's address returned 16 PulseChain pairs and 14 Ethereum pairs, so a
+// median over all of them landed on the fork's price and dropped every Ethereum pool.
+// With no supported pair at all, the deepest pool is returned so the card can name its chain.
 export function pickPair(pairs) {
-  let list = (pairs || []).slice();
+  const all = (pairs || []).slice();
+  const supported = all.filter((p) => SUPPORTED_CHAINS.has(p.chainId));
+  let list = supported.length ? supported : all;
   const prices = list.map((p) => +p.priceUsd).filter((x) => x > 0).sort((a, b) => a - b);
   if (prices.length >= 3) {
     const med = prices[Math.floor(prices.length / 2)];
@@ -114,7 +119,7 @@ export function pickPair(pairs) {
     if (sane.length) list = sane;
   }
   list.sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
-  return list.find((p) => SUPPORTED_CHAINS.has(p.chainId)) || list[0] || null;
+  return list[0] || null;
 }
 
 // Look up by token address first. People often paste a pair address copied from a chart,

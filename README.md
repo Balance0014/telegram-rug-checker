@@ -131,7 +131,7 @@ The free plan also allows 10 ms of CPU per run. On my machine (Node 24), parsing
 npm test
 ```
 
-The tests run offline on Node 20+, with fake KV, D1 and `fetch`. The fake KV rejects expiry times under 60 seconds, as the real one does. They cover the card rules that are easy to get wrong (the LP pool counted as a whale, renounced ownership, overlapping insider networks, jumps from stale pools, Solana transfer fees), the watch job's edge cases, the webhook secret and the fallbacks.
+The tests run offline on Node 20+, with fake KV, D1 and `fetch`. The fake KV rejects expiry times under 60 seconds, as the real one does. They cover the card rules that are easy to get wrong (the LP pool counted as a whale, renounced ownership, overlapping insider networks, jumps from stale pools, fork copies of an Ethereum address outnumbering the real pools, Solana transfer fees), the watch job's edge cases, the webhook secret and the fallbacks.
 
 ```text
 src/

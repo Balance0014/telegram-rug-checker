@@ -284,6 +284,22 @@ test('pickPair drops a pool priced far from the others', () => {
   assert.equal(pickPair([p(1, 10, 'pulsechain'), p(1, 5)]).chainId, 'ethereum');
 });
 
+test('pickPair: fork copies of an Ethereum address can\'t outvote the real pools', () => {
+  // PEPE's address on 2026-11-27: DexScreener returned 16 PulseChain pairs priced around 1.6e-9 and
+  // 14 Ethereum pairs around 3.6e-6. A median over all 30 landed on the fork and dropped every Ethereum pool.
+  const p = (price, liq, chainId) => ({ priceUsd: String(price), liquidity: { usd: liq }, chainId });
+  const pairs = [
+    ...Array.from({ length: 16 }, (_, i) => p(1.6e-9, 5000 - i * 100, 'pulsechain')),
+    ...Array.from({ length: 13 }, (_, i) => p(3.6e-6, 40000 - i * 1000, 'ethereum')),
+    p(3.62e-6, 23_800_000, 'ethereum'),
+  ];
+  const pick = pickPair(pairs);
+  assert.equal(pick.chainId, 'ethereum');
+  assert.equal(pick.liquidity.usd, 23_800_000);
+  // Only unsupported chains: still return the deepest pool, so the card can say the chain isn't supported.
+  assert.equal(pickPair([p(1, 10, 'pulsechain'), p(1, 50, 'pulsechain')]).liquidity.usd, 50);
+});
+
 // ── watch job
 
 test('watch: a missing pair needs 3 misses in a row before it counts as a rug', () => {
