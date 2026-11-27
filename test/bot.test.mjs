@@ -164,6 +164,46 @@ test('no security data is never shown as safe', () => {
   for (const r of [withPair, noPair]) assert.doesNotMatch(r.verdict, /🟢/);
 });
 
+// The same counting as the crypto-research-skills token-rug-check skill, so one rule set never gives
+// two answers. Figures are BONK's from 2026-11-27.
+test('Solana LP lock covers all pools, weighted by dollar value, and says so', () => {
+  const card = (markets, totalLPProviders) => renderCard({ addr: SOL, chain: 'solana', pair: pairFor(SOL, { chainId: 'solana' }),
+    secSource: 'goplus', sec: { mintable: { status: '0' } }, rc: { markets, totalLPProviders } });
+  // The deepest pool is unlocked, but a smaller one is fully locked: 100 of 400 dollars = 25%.
+  const mixed = card([{ lp: { lpLockedPct: 0, quoteUSD: 150, baseUSD: 150 } }, { lp: { lpLockedPct: 100, quoteUSD: 50, baseUSD: 50 } }]);
+  assert.match(mixed.card, /🟡 Only 25% of the liquidity is locked or burned · all pools, by value \(RugCheck\)/);
+  // Pools with no dollar value or no percentage don't count either way.
+  const empty = card([{ lp: { lpLockedPct: 0, quoteUSD: 0, baseUSD: 0 } }, { lp: { quoteUSD: 900, baseUSD: 900 } }, { lp: { lpLockedPct: 95, quoteUSD: 5, baseUSD: 5 } }]);
+  assert.match(empty.card, /✅ Liquidity 95% locked or burned · all pools, by value \(RugCheck\)/);
+  assert.doesNotMatch(card([]).card, /locked or burned/);
+  const spread = card([{ lp: { lpLockedPct: 0, quoteUSD: 218821, baseUSD: 0 } }, { lp: { lpLockedPct: 100, quoteUSD: 82500, baseUSD: 0 } }], 94);
+  assert.match(spread.card, /🔓 Liquidity 27% locked or burned · all pools, by value \(RugCheck\); LP spread across 94 wallets/);
+  const evm = renderCard({ addr: EVM, chain: 'ethereum', pair: pairFor(EVM), secSource: 'goplus',
+    sec: { is_honeypot: '0', lp_holders: [{ address: '0x' + '22'.repeat(20), is_locked: 1, percent: '0.4' }, { address: '0x' + '33'.repeat(20), percent: '0.3' }, { address: '0x' + '44'.repeat(20), percent: '0.3' }] } });
+  assert.match(evm.card, /🟡 Only 40% of the liquidity is locked or burned · LP-token pools \(GoPlus\)/);
+});
+
+test('holder count comes from GoPlus only, and the card says so', () => {
+  const card = (sec) => renderCard({ addr: SOL, chain: 'solana', pair: pairFor(SOL, { chainId: 'solana' }), secSource: 'goplus',
+    sec: { mintable: { status: '0' }, ...sec }, rc: { markets: [], totalHolders: 2118440 } });
+  assert.match(card({ holder_count: '1020041' }).card, /👥 1,020,041 holders \(GoPlus\)/);
+  assert.doesNotMatch(card({ holder_count: '1020041' }).card, /2,118,440/);
+  assert.doesNotMatch(card({}).card, /👥/);
+});
+
+test('a creator dust balance under 0.1% of supply is not a warning', () => {
+  const card = (creatorBalance, supply) => renderCard({ addr: SOL, chain: 'solana', pair: pairFor(SOL, { chainId: 'solana' }), secSource: 'goplus',
+    sec: { mintable: { status: '0' } }, rc: { markets: [], creatorBalance, token: supply === undefined ? {} : { supply } } });
+  const dust = card(14608202508, 8799428570775074295);
+  assert.doesNotMatch(dust.card, /Creator still holds/);
+  assert.ok(!dust.flags.some((f) => /creator/i.test(f)));
+  assert.doesNotMatch(card(4, 10000).card, /Creator still holds/);            // 0.04% rounds to 0.0
+  assert.match(card(5, 10000).card, /🟡 Creator still holds 0.1% of supply/); // 0.05% rounds to 0.1
+  assert.match(card(1234, 10000).card, /🟡 Creator still holds 12.3% of supply/);
+  assert.match(card(5, undefined).card, /🟡 Creator still holds tokens$/m);    // no supply: still reported
+  assert.doesNotMatch(card(0, 10000).card, /Creator/);
+});
+
 test('Solana: RugCheck LP lock and insider overlap above 100%', () => {
   const r = renderCard({ addr: SOL, chain: 'solana', pair: { ...pairFor(SOL), chainId: 'solana' }, secSource: 'goplus',
     sec: { mintable: { status: '0' }, freezable: { status: '0' } },
@@ -189,7 +229,7 @@ test('Solana: a live Token-2022 transfer fee is shown, and so is a scheduled ris
 test('small counts read naturally: one holder, one buy, no locked liquidity', () => {
   const r = renderCard({ addr: EVM, chain: 'ethereum', pair: pairFor(EVM, { txns: { h24: { buys: 1, sells: 0 } } }), secSource: 'goplus',
     sec: { is_honeypot: '0', holder_count: '1', lp_holders: [{ address: '0x' + '33'.repeat(20), percent: '0.3' }, { address: '0x' + '44'.repeat(20), percent: '0.3' }] } });
-  assert.match(r.card, /👥 1 holder\n/);
+  assert.match(r.card, /👥 1 holder \(GoPlus\)\n/);
   assert.match(r.card, /1 buy \/ 0 sells/);
   assert.match(r.card, /None of the liquidity is locked or burned/);
 });
@@ -533,8 +573,8 @@ test('Solana: unlocked liquidity is never silent', () => {
   assert.match(none.card, /🟡 None of the liquidity is locked or burned/);
   assert.doesNotMatch(none.verdict, /🟢/);
   const spread = solCard(3, 500);
-  assert.match(spread.card, /🔓 Liquidity 3% locked or burned; LP spread across 500 wallets/);
-  assert.match(solCard(0, 65).card, /🔓 No liquidity locked or burned; LP spread across 65 wallets/);
+  assert.match(spread.card, /🔓 Liquidity 3% locked or burned · all pools, by value \(RugCheck\); LP spread across 500 wallets/);
+  assert.match(solCard(0, 65).card, /🔓 No liquidity locked or burned · all pools, by value \(RugCheck\); LP spread across 65 wallets/);
   assert.ok(!spread.flags.some((f) => /liquidity/i.test(f)), 'spread-out LP is a fact, not a warning');
   assert.match(solCard(0, 3).card, /🔴 Most liquidity is unlocked and held by 3 wallets/);
 });

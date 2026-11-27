@@ -17,9 +17,9 @@ $PEPE (Ethereum) · pool age 1299d · mcap $2.10B
 ✅ Not flagged as a honeypot
 ✅ Ownership renounced, so owner-only functions can't be called
 🟡 Top holders own 34% (pool, lockers and burn left out)
-👥 604,324 holders
+👥 604,324 holders (GoPlus)
 🪙 Supply 420.7T
-✅ Liquidity 99% locked or burned
+✅ Liquidity 99% locked or burned · LP-token pools (GoPlus)
 💧 $32.4M liquidity · 24h vol $5.8M · 701 buys / 674 sells · 24h +8%
 🔗 Site https://www.pepe.vip/ · X https://twitter.com/pepecoineth
 
@@ -32,8 +32,8 @@ Data from GoPlus and DexScreener. Not a prediction and not financial advice.
 | --- | --- | --- |
 | 能不能卖 | GoPlus 的貔貅标记；在 Ethereum、BSC 和 Base 上，GoPlus 没响应或没有数据时，改用 honeypot.is 模拟买卖。另查：不能一次卖光、项目方能拉黑钱包 | 不可转账、冻结权限、转账钩子 |
 | 税和项目方权限 | 买卖税、税率可改（对所有人或单个钱包）、隐藏 owner、可收回所有权、可升级代理合约、可改余额、可增发、可暂停转账、交易冷却、可自毁、源码未验证 | 当前转账手续费和已排期的上调、以后可加或可调高手续费、增发权限、改余额权限、mint 账户可被关闭（mint close authority）、名字和图标可改 |
-| 持仓 | GoPlus 列出的最大几个持仓（最多 10 个）合计占比，剔除 LP 池、锁仓和销毁地址 | 同左，但池子地址只有被 GoPlus 打了标签才会剔除。另加关联的老鼠仓钱包和 dev（创建者）持仓，数据来自 RugCheck |
-| 流动性 | LP 里锁仓、销毁，或在放弃所有权后由代币合约自己持有的比例（GoPlus 的 LP 持有人）。一个没锁的钱包拿着一半以上的 LP，算高风险 | 主池锁仓或销毁的比例（RugCheck）。锁了 50% 到 89% 算警示。锁了不到一半时，LP 在不到 10 个钱包手里算高风险，RugCheck 没给出 LP 持有钱包数时算警示；分散在 10 个及以上钱包里（老币常见），只列一行事实 |
+| 持仓 | GoPlus 列出的最大几个持仓（最多 10 个）合计占比，剔除 LP 池、锁仓和销毁地址。持币人数用 GoPlus 的 | 同左，但池子地址只有被 GoPlus 打了标签才会剔除。另加关联的老鼠仓钱包，以及占供应量 0.1% 以上的 dev（创建者）持仓，数据来自 RugCheck |
+| 流动性 | LP 里锁仓、销毁，或在放弃所有权后由代币合约自己持有的比例（GoPlus 的 LP 持有人）。Uniswap v3、v4 那类池子不发 LP 代币，不算在内。一个没锁的钱包拿着一半以上的 LP，算高风险 | 这个币所有池子按美元价值加权后，锁仓或销毁的比例（RugCheck，和它汇总接口给的是同一个数）。锁了 50% 到 89% 算警示。锁了不到一半时，LP 在不到 10 个钱包手里算高风险，RugCheck 没给出 LP 持有钱包数时算警示；分散在 10 个及以上钱包里（老币常见），只列一行事实 |
 | 行情 | 流动性、24 小时成交量、买卖笔数、24 小时涨跌、池子创建时长、市值、项目链接（DexScreener） | 同左 |
 
 项目方放弃了所有权之后，只有 owner 能调用的那些功能（增发、暂停、拉黑、改税、改余额、交易冷却）就没人能用了，卡片不再为它们报警。但如果 owner 是隐藏的、所有权能收回，或者合约是可升级的代理合约，就照样报。
@@ -131,7 +131,7 @@ D1 免费版每天可以写 100,000 行，更新索引也算写入。监控任�
 npm test
 ```
 
-测试离线跑，Node 20 以上，KV、D1 和 `fetch` 都用 mock；mock 的 KV 和真的一样，过期时间短于 60 秒会报错。覆盖容易判错的卡片规则（LP 池被当成大户、放弃所有权、老鼠仓网络持仓重叠导致合计超过 100%、死池子带来的离谱涨跌幅、分叉链上照搬以太坊地址的仿盘池子比真池子还多、Solana 转账手续费）、监控任务的各种边界情况、webhook 密钥和各个备用源。
+测试离线跑，Node 20 以上，KV、D1 和 `fetch` 都用 mock；mock 的 KV 和真的一样，过期时间短于 60 秒会报错。覆盖容易判错的卡片规则（LP 池被当成大户、放弃所有权、老鼠仓网络持仓重叠导致合计超过 100%、死池子带来的离谱涨跌幅、分叉链上照搬以太坊地址的仿盘池子比真池子还多、Solana 转账手续费、小池子锁了而最深的池子没锁、创建者只剩零头）、监控任务的各种边界情况、webhook 密钥和各个备用源。
 
 ```text
 src/

@@ -113,30 +113,38 @@ export function renderCard({ addr, chain, pair, sec, rc, rcFailed, secSource, se
   if (topPct > 50) R(topLine);
   else if (topPct > 30) Y(topLine);
   else if (topPct > 0) G(topLine);
-  const holderN = rc?.totalHolders ?? sec.holder_count;
-  if (holderN) lines.push(`👥 ${plural(+holderN, 'holder')}`);
+  // Holder count from GoPlus only, on every chain, and the card says so. RugCheck counts differently
+  // (2,118,440 against GoPlus's 1,020,041 for BONK on 2026-11-27), so the two are never mixed.
+  if (+sec.holder_count) lines.push(`👥 ${plural(+sec.holder_count, 'holder')} (GoPlus)`);
   if (+sec.total_supply > 0) lines.push(`🪙 Supply ${fmtNum(sec.total_supply)}`);
 
-  // ── liquidity lock. On Solana, RugCheck's per-market lpLockedPct is the reliable number;
-  // GoPlus's Solana LP data can call a 99%-burned pool "unlocked". On EVM, add up GoPlus lp_holders:
-  // locked, burned, or held by the token's own contract with ownership renounced (it can't withdraw).
+  // ── liquidity lock. Each line names what it measured.
+  // Solana: the locked or burned share of the token's liquidity across all its pools, weighted by
+  // dollar value. That is the figure RugCheck's summary endpoint reports (on 2026-11-27 both gave
+  // 21.26% for BONK over 1,287 pools, while the deepest pool alone read 0%), worked out here from the
+  // full report's markets. GoPlus's Solana LP data can call a 99%-burned pool "unlocked", so it isn't used.
+  // EVM: add up GoPlus lp_holders, the holders of the pool's LP tokens: locked, burned, or held by the
+  // token's own contract with ownership renounced (it can't withdraw). Uniswap v3/v4-style pools issue
+  // no LP tokens, so they aren't in this figure.
   const lp = sec.lp_holders || [];
   const lpVal = (m) => (+m.lp?.quoteUSD || 0) + (+m.lp?.baseUSD || 0);
-  const rcMain = rc?.markets?.length ? rc.markets.reduce((a, b) => (lpVal(b) > lpVal(a) ? b : a), rc.markets[0]) : null;
-  const rcLpPct = typeof rcMain?.lp?.lpLockedPct === 'number' ? rcMain.lp.lpLockedPct : null;
+  const rcMarkets = (rc?.markets || []).filter((m) => typeof m.lp?.lpLockedPct === 'number' && lpVal(m) > 0);
+  const rcValue = rcMarkets.reduce((s, m) => s + lpVal(m), 0);
+  const rcLpPct = rcValue > 0 ? rcMarkets.reduce((s, m) => s + lpVal(m) * m.lp.lpLockedPct, 0) / rcValue : null;
   const lpProviders = +rc?.totalLPProviders || 0;
+  const SOL_LP = ' · all pools, by value (RugCheck)', EVM_LP = ' · LP-token pools (GoPlus)';
   // Percentages are rounded before they're compared, so 89.6% reads "90%" and is green.
-  const onlyLocked = (p) => p > 0 ? `Only ${p}% of the liquidity is locked or burned` : 'None of the liquidity is locked or burned';
+  const onlyLocked = (p, of) => (p > 0 ? `Only ${p}% of the liquidity is locked or burned` : 'None of the liquidity is locked or burned') + of;
   let lpKnown = false;
   const rcLp = () => {
     const p = Math.round(rcLpPct);
     lpKnown = true;
-    if (p >= 90) G(`Liquidity ${p}% locked or burned`);
-    else if (p >= 50) Y(onlyLocked(p));
+    if (p >= 90) G(`Liquidity ${p}% locked or burned${SOL_LP}`);
+    else if (p >= 50) Y(onlyLocked(p, SOL_LP));
     else if (lpProviders > 0 && lpProviders < 10) R(`Most liquidity is unlocked and held by ${plural(lpProviders, 'wallet')}, so it can be pulled`);
     // Unlocked but spread across many LP providers is normal for older tokens: a fact, not a warning.
-    else if (lpProviders >= 10) lines.push(`🔓 ${p > 0 ? `Liquidity ${p}% locked or burned` : 'No liquidity locked or burned'}; LP spread across ${plural(lpProviders, 'wallet')}`);
-    else Y(onlyLocked(p));
+    else if (lpProviders >= 10) lines.push(`🔓 ${p > 0 ? `Liquidity ${p}% locked or burned` : 'No liquidity locked or burned'}${SOL_LP}; LP spread across ${plural(lpProviders, 'wallet')}`);
+    else Y(onlyLocked(p, SOL_LP));
   };
   // On Solana only RugCheck's number is used: GoPlus's Solana LP entries have no address to test for
   // a burn or a lock, so its rules below would call a burned pool unlocked.
@@ -149,9 +157,9 @@ export function renderCard({ addr, chain, pair, sec, rc, rcFailed, secSource, se
       || (ownerGone && (h.address || '').toLowerCase() === token);
     const lockedPct = Math.round(lp.filter(safe).reduce((s, h) => s + (+h.percent || 0), 0) * 100);
     const biggest = Math.round(Math.max(0, ...lp.filter((h) => !safe(h)).map((h) => +h.percent || 0)) * 100);
-    if (lockedPct >= 90) G(`Liquidity ${lockedPct}% locked or burned`);
+    if (lockedPct >= 90) G(`Liquidity ${lockedPct}% locked or burned${EVM_LP}`);
     else if (biggest >= 50) R(`${biggest}% of liquidity is in one unlocked wallet, so it can be pulled`);
-    else Y(onlyLocked(lockedPct));
+    else Y(onlyLocked(lockedPct, EVM_LP));
   }
 
   // ── RugCheck: rugged flag, insider networks, creator
@@ -170,7 +178,12 @@ export function renderCard({ addr, chain, pair, sec, rc, rcFailed, secSource, se
     else if (insPct >= 20) R(hold());
     else if (insPct >= 5) Y(hold());
     else if (insN > 0) lines.push(`👀 ${plural(insN, 'linked insider wallet')}, ${insPct.toFixed(1)}% of supply`);
-    if (+rc.creatorBalance > 0) Y('Creator still holds tokens');
+    // Creator holdings count from 0.1% of supply (compared at one decimal place). Creators often keep a
+    // dust balance: BONK's creator held 146,082 BONK on 2026-11-27, about 0.0000002% of supply, and a
+    // warning for that only inflated the count. Both numbers are raw units, so no decimals step.
+    // With no supply to compare against, any balance is still reported.
+    const crePct = sup > 0 ? Math.round(+rc.creatorBalance / sup * 1000) / 10 : null;
+    if (crePct === null ? +rc.creatorBalance > 0 : crePct >= 0.1) Y(crePct === null ? 'Creator still holds tokens' : `Creator still holds ${crePct.toFixed(1)}% of supply`);
     const devN = (rc.creatorTokens || []).length;
     if (devN > 1) lines.push(`🧬 Creator has launched ${devN} tokens`);
   }

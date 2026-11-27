@@ -17,9 +17,9 @@ $PEPE (Ethereum) · pool age 1299d · mcap $2.10B
 ✅ Not flagged as a honeypot
 ✅ Ownership renounced, so owner-only functions can't be called
 🟡 Top holders own 34% (pool, lockers and burn left out)
-👥 604,324 holders
+👥 604,324 holders (GoPlus)
 🪙 Supply 420.7T
-✅ Liquidity 99% locked or burned
+✅ Liquidity 99% locked or burned · LP-token pools (GoPlus)
 💧 $32.4M liquidity · 24h vol $5.8M · 701 buys / 674 sells · 24h +8%
 🔗 Site https://www.pepe.vip/ · X https://twitter.com/pepecoineth
 
@@ -32,8 +32,8 @@ Data from GoPlus and DexScreener. Not a prediction and not financial advice.
 | --- | --- | --- |
 | Can you sell? | Honeypot flag from GoPlus; on Ethereum, BSC and Base, if GoPlus doesn't answer or has no data, a buy/sell simulation from honeypot.is. Also: can't sell your whole balance, owner can blacklist wallets | Non-transferable, freeze authority, transfer hook |
 | Taxes and owner powers | Buy/sell tax, tax changeable (for everyone or one wallet), hidden owner, reclaimable ownership, upgradeable proxy, balances editable, mintable, pausable, trade cooldown, self-destruct, unverified source | Current transfer fee and any scheduled rise, a fee that can be added or raised later, mint authority, balance-changing authority, mint close authority, mutable name and logo |
-| Holders | Share held by the largest holders GoPlus lists (up to 10), with the LP pool, lockers and burn addresses left out | Same, but the pool is left out only when GoPlus tags it. Plus linked insider wallets and creator holdings (RugCheck) |
-| Liquidity | Share of the LP locked, burned, or held by the token's own contract after ownership is renounced (GoPlus LP holders). One unlocked wallet with half or more of the LP is a red flag | Locked or burned share of the main pool (RugCheck). 50 to 89% locked is a warning. Under half locked is a red flag when fewer than 10 wallets hold the LP, and a warning when RugCheck doesn't report how many do. Spread over 10 or more, which is normal for older tokens, it's shown as a plain line |
+| Holders | Share held by the largest holders GoPlus lists (up to 10), with the LP pool, lockers and burn addresses left out. The holder count is GoPlus's | Same, but the pool is left out only when GoPlus tags it. Plus linked insider wallets, and creator holdings of 0.1% of supply or more (RugCheck) |
+| Liquidity | Share of the LP locked, burned, or held by the token's own contract after ownership is renounced (GoPlus LP holders). Uniswap v3 and v4 style pools issue no LP tokens, so they aren't counted. One unlocked wallet with half or more of the LP is a red flag | Locked or burned share of all the token's pools, weighted by dollar value (RugCheck; the same figure as its summary). 50 to 89% locked is a warning. Under half locked is a red flag when fewer than 10 wallets hold the LP, and a warning when RugCheck doesn't report how many do. Spread over 10 or more, which is normal for older tokens, it's shown as a plain line |
 | Market | Liquidity, 24h volume, buys and sells, 24h change, pool age, market cap, the project's links (DexScreener) | Same |
 
 When ownership is renounced, the owner-only warnings (mint, pause, blacklist, tax and balance changes, cooldown) are dropped, because nobody can use them. That doesn't apply if the owner is hidden, ownership can be reclaimed, or the contract is an upgradeable proxy.
@@ -131,7 +131,7 @@ The free plan also allows 10 ms of CPU per run. On my machine (Node 24), parsing
 npm test
 ```
 
-The tests run offline on Node 20+, with fake KV, D1 and `fetch`. The fake KV rejects expiry times under 60 seconds, as the real one does. They cover the card rules that are easy to get wrong (the LP pool counted as a whale, renounced ownership, overlapping insider networks, jumps from stale pools, fork copies of an Ethereum address outnumbering the real pools, Solana transfer fees), the watch job's edge cases, the webhook secret and the fallbacks.
+The tests run offline on Node 20+, with fake KV, D1 and `fetch`. The fake KV rejects expiry times under 60 seconds, as the real one does. They cover the card rules that are easy to get wrong (the LP pool counted as a whale, renounced ownership, overlapping insider networks, jumps from stale pools, fork copies of an Ethereum address outnumbering the real pools, Solana transfer fees, liquidity locked in small pools but not the deepest one, a creator's leftover dust balance), the watch job's edge cases, the webhook secret and the fallbacks.
 
 ```text
 src/
