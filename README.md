@@ -1,10 +1,10 @@
-# telegram-rug-checker
+# telegram-rug-checker: a rug-pull and honeypot checker bot for Telegram
 
-A Telegram bot that checks a token contract before you buy and watches its liquidity afterwards. Paste an address and it reports whether the token is flagged as a honeypot, its taxes (buy and sell tax on EVM chains, the transfer fee on Solana), what the owner can still change, how concentrated the holders are, and whether the liquidity is locked.
+A Telegram bot that checks a token contract for rug-pull and honeypot signs before you buy, and watches its liquidity afterwards. Paste an address and it reports whether the token is flagged as a honeypot, its taxes (buy and sell tax on EVM chains, the transfer fee on Solana), what the owner can still change, how concentrated the holders are, and whether the liquidity is locked.
 
 It runs on Cloudflare Workers, and the data sources are free and need no API keys. In my tests, run from my machine rather than a deployed worker, a fresh check took 2 to 5 seconds when every source answered, and up to 9 seconds when RugCheck didn't answer.
 
-[中文说明](README.zh-CN.md) · MIT · Solana, Ethereum, Base, BSC, Polygon, Arbitrum, Optimism, Avalanche
+[中文说明](README.zh-CN.md) · MIT · Solana, Ethereum, Base, BSC, Polygon, Arbitrum, Optimism, Avalanche · by [Balance Zhao](https://x.com/balance0014)
 
 Many rug pulls show up on-chain before you buy: a token you can't sell, a 99% sell tax, an owner who can raise the tax tomorrow, liquidity that isn't locked, ten wallets holding most of the supply. The data is public but spread across four sites. The bot queries them and posts one summary in the chat.
 
@@ -153,10 +153,39 @@ test/          offline tests
 
 Issues and pull requests are welcome. If the card gets a token wrong, open an issue with the address and chain.
 
+## FAQ
+
+**How do I check if a token is a rug pull before I buy?**  
+Look at five things: whether you can sell it (a honeypot can't be sold), the buy and sell tax, what the owner can still change, how much the largest wallets hold, and whether the liquidity is locked. They're public, but spread across GoPlus, RugCheck, honeypot.is and DexScreener. Paste the address into the bot and it posts all five on one card. A clean card means none of these checks fired, not that the token is safe: holders can still dump and the team can still leave.
+
+**Is it a honeypot checker?**  
+Yes. On EVM chains it reads GoPlus's honeypot flag, and on Ethereum, BSC and Base it falls back to a buy and sell simulation from honeypot.is when GoPlus has no answer. On Solana it checks whether the token is non-transferable, has a freeze authority or a transfer hook.
+
+**Does it work for Solana tokens?**  
+Yes. Solana checks use RugCheck and GoPlus: transfer fee, mint and freeze authority, insider wallets, creator holdings and the locked share of the pools. Very new tokens are often not indexed yet, and the card says which checks are missing instead of guessing.
+
+**How is it different from rugcheck.xyz or honeypot.is?**  
+It uses them as data sources and puts the results in one card inside Telegram, in a private chat or a group. After you buy, `/watch` checks the token every 2 minutes for 7 days and messages the chat if the liquidity is pulled or halves, or the price halves.
+
+**Is it free?**  
+The code is MIT, the four data sources need no API keys, and it runs on Cloudflare's free Workers plan: at least 250 fresh checks a day, as worked out in [Free-plan limits](#free-plan-limits). You deploy your own copy; there's no hosted bot.
+
+**Will it tell me whether to buy?**  
+No. It never predicts price, never says buy or sell, never connects to a wallet and never asks for a private key or seed phrase.
+
 ## License
 
 MIT
 
 ---
 
-**More from [Balance Zhao](https://github.com/Balance0014):** [Post-quantum blockchain map](https://github.com/Balance0014/post-quantum-blockchains) (open for submissions) · [claim-check](https://github.com/Balance0014/claude-code-claim-check) · [when-to-clear](https://github.com/Balance0014/claude-code-when-to-clear) · [one-person-ai-company](https://github.com/Balance0014/one-person-ai-company) · [reddit-lead-finder](https://github.com/Balance0014/reddit-lead-finder)
+<!-- more-from:start -->
+## More from Balance Zhao
+
+Open-source tools by [Balance Zhao](https://github.com/Balance0014), an AI and crypto creator who researches post-quantum blockchains. New tools are posted on [X @balance0014](https://x.com/balance0014).
+
+- **Crypto research:** [Post-quantum blockchain map](https://github.com/Balance0014/post-quantum-blockchains) · **Rug-pull and honeypot checker bot for Telegram** (this repo) · [Bitcoin and economic cycle dashboard](https://github.com/Balance0014/cycle-board-public)
+- **Claude Code and AI agents:** [Claude Code Stop hook that checks "done" claims](https://github.com/Balance0014/claude-code-claim-check) · [Claude Code token usage report and /clear reminder](https://github.com/Balance0014/claude-code-when-to-clear) · [One-person AI company playbook](https://github.com/Balance0014/one-person-ai-company)
+- **AI video and content:** [Explainer video skill for coding agents](https://github.com/Balance0014/source-to-explainer-video) · [AI pet video storyboard skill](https://github.com/Balance0014/ai-pet-short-video-director) · [Translate English videos to Chinese subtitles](https://github.com/Balance0014/video-translation-x-post) · [Trending GitHub projects to X posts](https://github.com/Balance0014/github-to-x-posts)
+- **Finding users:** [Reddit lead finder Chrome extension](https://github.com/Balance0014/reddit-lead-finder)
+<!-- more-from:end -->
