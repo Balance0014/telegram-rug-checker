@@ -147,7 +147,7 @@ test('a clean token passes, and the LP pool is not counted as a whale', () => {
     holders: [{ address: lp, percent: '0.60' }, { address: '0x' + '11'.repeat(20), percent: '0.05' }],
     lp_holders: [{ address: '0x' + '22'.repeat(20), is_locked: 1, percent: '0.95' }, { address: '0x' + '33'.repeat(20), percent: '0.05' }] } });
   assert.equal(r.red, 0);
-  assert.match(r.verdict, /^🟢 No red flags · 3 checks passed/);
+  assert.match(r.verdict, /^🟢 No alarms raised · 3 checks passed/);
   assert.match(r.card, /Liquidity 95% locked or burned/);
   assert.match(r.card, /Data from GoPlus and DexScreener\. Not a prediction/);
   assert.match(r.card, /Top holders own 5% \(pool, lockers and burn left out\)/);
@@ -166,6 +166,25 @@ test('no security data is never shown as safe', () => {
 
 // The same counting as the crypto-research-skills token-rug-check skill, so one rule set never gives
 // two answers. Figures are BONK's from 2026-11-27.
+test('a top-holder warning that counts unlabeled wallets says some may be exchange wallets', () => {
+  const w = (n, percent, tag = '') => ({ address: '0x' + n.repeat(20), percent, tag });
+  const card = (holders, extra = {}) => renderCard({ addr: EVM, chain: 'ethereum', pair: pairFor(EVM), secSource: 'goplus',
+    sec: { is_honeypot: '0', holders, ...extra } });
+  // PEPE on 2026-11-27: nine unlabeled wallets, the largest 11.9%, listed on two exchanges.
+  const pepe = card([w('11', '0.119239'), w('12', '0.064770'), w('13', '0.037000'), w('14', '0.030906'), w('15', '0.028150'),
+    w('16', '0.025220'), w('17', '0.019139'), w('18', '0.017277'), w('19', '0.016998'), { address: '0x' + '0'.repeat(36) + 'dead', percent: '0.016443', is_locked: 1 }],
+    { is_in_cex: { listed: '1', cex_list: ['Binance', 'Coinbase'] } });
+  assert.match(pepe.card, /🟡 Top holders own 36% \(pool, lockers and burn left out\)\nℹ️ May include exchange wallets: 9 of 9 have no label \(largest 11.9%\); GoPlus lists it on Binance and Coinbase\n/);
+  assert.equal(pepe.yellow, 1, 'the note is a fact, not another warning');
+  const tagged = card([w('11', '0.30'), w('12', '0.10', 'Team multisig')]);
+  assert.match(tagged.card, /ℹ️ May include exchange wallets: 1 of 2 have no label \(largest 30.0%\)\n/);
+  assert.doesNotMatch(card([w('11', '0.20')]).card, /exchange wallets/);                  // ✅ line: no note
+  assert.doesNotMatch(card([w('11', '0.30', 'Team'), w('12', '0.10', 'Dev')]).card, /exchange wallets/);
+  const three = card([w('11', '0.40')], { is_in_cex: { listed: '1', cex_list: ['Binance', 'OKX', 'Bybit'] } });
+  assert.match(three.card, /GoPlus lists it on Binance, OKX and Bybit\n/);
+  assert.doesNotMatch(card([w('11', '0.40')], { is_in_cex: { listed: '0', cex_list: [] } }).card, /GoPlus lists/);
+});
+
 test('Solana LP lock covers all pools, weighted by dollar value, and says so', () => {
   const card = (markets, totalLPProviders) => renderCard({ addr: SOL, chain: 'solana', pair: pairFor(SOL, { chainId: 'solana' }),
     secSource: 'goplus', sec: { mintable: { status: '0' } }, rc: { markets, totalLPProviders } });
@@ -250,11 +269,14 @@ test('honeypot.is is asked only on the chains it supports, with the chain named'
   assert.match(urls[0], /chainID=56/);
 });
 
-test('renounced ownership turns off owner-switch warnings, unless the contract is a proxy', () => {
+test('renounced ownership turns owner-switch warnings into one passed check that names them, unless the contract is a proxy', () => {
   const sec = { is_honeypot: '0', is_open_source: '1', owner_address: '0x' + '0'.repeat(40), transfer_pausable: '1', is_blacklisted: '1', is_mintable: '1' };
   const r = renderCard({ addr: EVM, chain: 'ethereum', pair: pairFor(EVM), secSource: 'goplus', sec });
-  assert.match(r.card, /Ownership renounced/);
-  assert.doesNotMatch(r.card, /paused|blacklist|mint/);
+  assert.match(r.card, /✅ Ownership renounced, so nobody can use these owner switches: mint more tokens, pause transfers, blacklist wallets\n/);
+  assert.equal(r.red + r.yellow, 0, 'switches nobody can use are not warnings');
+  assert.doesNotMatch(r.card, /can be paused|Owner can/);
+  const none = renderCard({ addr: EVM, chain: 'ethereum', pair: pairFor(EVM), secSource: 'goplus', sec: { is_honeypot: '0', owner_address: '0x' + '0'.repeat(40) } });
+  assert.match(none.card, /✅ Ownership renounced, so owner-only functions can't be called\n/);
   const proxy = renderCard({ addr: EVM, chain: 'ethereum', pair: pairFor(EVM), secSource: 'goplus', sec: { ...sec, is_proxy: '1' } });
   assert.doesNotMatch(proxy.card, /Ownership renounced/);
   assert.match(proxy.card, /Upgradeable proxy/);

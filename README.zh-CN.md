@@ -8,19 +8,20 @@
 
 很多 rug 在你买之前就能在链上看出迹象：合约不让卖、卖出税 99%、项目方明天就能改税、流动性没锁、十个钱包拿着大部分筹码。这些数据都是公开的，只是散在四个网站上。机器人替你挨个查完，把结果汇总成一条消息发回聊天里。
 
-下面是以太坊上 PEPE 的真实输出（2026 年 11 月 4 日 09:29 UTC，关掉了 AI 总结；卡片为英文）：
+下面是以太坊上 PEPE 的卡片，用机器人的卡片代码跑真实数据生成（2026 年 11 月 27 日 11:10 UTC，关掉了 AI 总结；卡片为英文）：
 
 ```text
 🟡 Caution · 1 warning
-$PEPE (Ethereum) · pool age 1299d · mcap $2.10B
+$PEPE (Ethereum) · pool age 1322d · mcap $1.50B
 
 ✅ Not flagged as a honeypot
-✅ Ownership renounced, so owner-only functions can't be called
-🟡 Top holders own 34% (pool, lockers and burn left out)
-👥 604,324 holders (GoPlus)
+✅ Ownership renounced, so nobody can use these owner switches: pause transfers, blacklist wallets
+🟡 Top holders own 36% (pool, lockers and burn left out)
+ℹ️ May include exchange wallets: 9 of 9 have no label (largest 11.9%); GoPlus lists it on Binance and Coinbase
+👥 580,960 holders (GoPlus)
 🪙 Supply 420.7T
 ✅ Liquidity 99% locked or burned · LP-token pools (GoPlus)
-💧 $32.4M liquidity · 24h vol $5.8M · 701 buys / 674 sells · 24h +8%
+💧 $23.8M liquidity · 24h vol $890K · 273 buys / 374 sells · 24h +2%
 🔗 Site https://www.pepe.vip/ · X https://twitter.com/pepecoineth
 
 Data from GoPlus and DexScreener. Not a prediction and not financial advice.
@@ -36,7 +37,7 @@ Data from GoPlus and DexScreener. Not a prediction and not financial advice.
 | 流动性 | LP 里锁仓、销毁，或在放弃所有权后由代币合约自己持有的比例（GoPlus 的 LP 持有人）。Uniswap v3、v4 那类池子不发 LP 代币，不算在内。一个没锁的钱包拿着一半以上的 LP，算高风险 | 这个币所有池子按美元价值加权后，锁仓或销毁的比例（RugCheck，和它汇总接口给的是同一个数）。锁了 50% 到 89% 算警示。锁了不到一半时，LP 在不到 10 个钱包手里算高风险，RugCheck 没给出 LP 持有钱包数时算警示；分散在 10 个及以上钱包里（老币常见），只列一行事实 |
 | 行情 | 流动性、24 小时成交量、买卖笔数、24 小时涨跌、池子创建时长、市值、项目链接（DexScreener） | 同左 |
 
-项目方放弃了所有权之后，只有 owner 能调用的那些功能（增发、暂停、拉黑、改税、改余额、交易冷却）就没人能用了，卡片不再为它们报警。但如果 owner 是隐藏的、所有权能收回，或者合约是可升级的代理合约，就照样报。
+项目方放弃了所有权之后，只有 owner 能调用的那些功能（增发、暂停、拉黑、改税、改余额、交易冷却）就没人能用了，卡片不再为它们报警，改成一项「已通过」并列出代码里还留着哪些开关。但如果 owner 是隐藏的、所有权能收回，或者合约是可升级的代理合约，就照样报。
 
 卡片标题这样定：有一项高风险就标红；没有高风险但有警示项就标黄；至少两项检查通过，有交易对，查到了流动性锁仓情况，GoPlus 也有返回（Solana 上还要有 RugCheck），才标绿。有查询失败时，卡片会写明缺了哪些检查。
 
@@ -122,7 +123,7 @@ D1 免费版每天可以写 100,000 行，更新索引也算写入。监控任�
 - **不覆盖**：首批买家和狙击手（sniper）持仓集中度（需要付费 RPC）、开始盯之后的改税、上面八条以外的链。
 - **盯币按聊天算**。在群里 `/watch`，警报会发到群里。
 - **盯的币超过 240 个**时，监控任务分批轮流查，每个币的检查间隔会超过 2 分钟。
-- **交易所钱包也算持仓**。像上面 PEPE 这样的大币，大户占比里包含交易所钱包。
+- **交易所钱包也算持仓**。像上面 PEPE 这样的大币，大户占比里包含交易所钱包。大户警告里算进了没标签的钱包时，卡片会加一行提示可能含交易所钱包。
 - **在关了隐私模式的群里**，任何 40 到 44 位的 base58 字母数字串都会触发回复，所以一个不是代币地址的长 ID 也会收到一条简短的「Token not found」回复。
 
 ## 开发
@@ -131,7 +132,7 @@ D1 免费版每天可以写 100,000 行，更新索引也算写入。监控任�
 npm test
 ```
 
-测试离线跑，Node 20 以上，KV、D1 和 `fetch` 都用 mock；mock 的 KV 和真的一样，过期时间短于 60 秒会报错。覆盖容易判错的卡片规则（LP 池被当成大户、放弃所有权、老鼠仓网络持仓重叠导致合计超过 100%、死池子带来的离谱涨跌幅、分叉链上照搬以太坊地址的仿盘池子比真池子还多、Solana 转账手续费、小池子锁了而最深的池子没锁、创建者只剩零头）、监控任务的各种边界情况、webhook 密钥和各个备用源。
+测试离线跑，Node 20 以上，KV、D1 和 `fetch` 都用 mock；mock 的 KV 和真的一样，过期时间短于 60 秒会报错。覆盖容易判错的卡片规则（LP 池被当成大户、放弃所有权、老鼠仓网络持仓重叠导致合计超过 100%、死池子带来的离谱涨跌幅、分叉链上照搬以太坊地址的仿盘池子比真池子还多、Solana 转账手续费、小池子锁了而最深的池子没锁、创建者只剩零头、大户里没标签的钱包可能是交易所）、监控任务的各种边界情况、webhook 密钥和各个备用源。
 
 ```text
 src/

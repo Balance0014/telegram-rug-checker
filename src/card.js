@@ -3,13 +3,21 @@
 import { yes, flag, usd, fmtNum, ageStr, cleanSym, plural, chainName } from './util.js';
 
 export const DISCLAIMER = 'Not a prediction and not financial advice.';
+const andList = (s) => (s.length === 1 ? s[0] : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]}`);
 // The footer names only the sources this card actually used.
 export function footer(sources) {
   const s = sources.filter(Boolean);
   if (!s.length) return DISCLAIMER;
-  const list = s.length === 1 ? s[0] : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]}`;
-  return `Data from ${list}. ${DISCLAIMER}`;
+  return `Data from ${andList(s)}. ${DISCLAIMER}`;
 }
+
+// Owner-only switches, in the order the card lists them, with the short name used once ownership is
+// renounced. The card and the crypto-research-skills token-rug-check rules use the same wording.
+const OWNER_SWITCHES = [
+  ['is_mintable', 'mint more tokens'], ['transfer_pausable', 'pause transfers'], ['is_blacklisted', 'blacklist wallets'],
+  ['slippage_modifiable', 'change the tax'], ['personal_slippage_modifiable', "set one wallet's tax"],
+  ['owner_change_balance', 'change balances'], ['trading_cooldown', 'set a trade cooldown'],
+];
 
 const BURN = /^0x0{40}$|^0x0{24,}dead$/i;
 
@@ -72,7 +80,9 @@ export function renderCard({ addr, chain, pair, sec, rc, rcFailed, secSource, se
     // (hidden owner, reclaimable ownership) or the code itself can be swapped (proxy).
     const renounced = BURN.test(sec.owner_address || '') && !yes(sec.hidden_owner)
       && !yes(sec.can_take_back_ownership) && !yes(sec.is_proxy);
-    if (renounced) G("Ownership renounced, so owner-only functions can't be called");
+    // Name the switches still in the code, so a renounced card doesn't hide that they exist.
+    const left = OWNER_SWITCHES.filter(([k]) => yes(sec[k])).map(([, name]) => name);
+    if (renounced) G(left.length ? `Ownership renounced, so nobody can use these owner switches: ${left.join(', ')}` : "Ownership renounced, so owner-only functions can't be called");
     else {
       if (yes(sec.is_mintable)) Y('Owner can mint more tokens');
       if (yes(sec.transfer_pausable)) Y('Transfers can be paused');
@@ -105,14 +115,22 @@ export function renderCard({ addr, chain, pair, sec, rc, rcFailed, secSource, se
   // ── holders. GoPlus lists only the 10 largest holders, so after the pool, lockers and burn are
   // left out, this covers fewer wallets.
   const lpAddr = (pair?.pairAddress || '').toLowerCase();
-  const top10 = (sec.holders || []).filter((h) => !nonDumpHolder(h, lpAddr)).slice(0, 10)
-    .reduce((s, h) => s + (+(h.percent || 0)), 0) * 100;
+  const counted = (sec.holders || []).filter((h) => !nonDumpHolder(h, lpAddr)).slice(0, 10);
+  const top10 = counted.reduce((s, h) => s + (+(h.percent || 0)), 0) * 100;
   // Compare the rounded number, so the card never says "30%" under a rule that starts above 30.
   const topPct = Math.round(top10);
   const topLine = `Top holders own ${topPct}% (pool, lockers and burn left out)`;
   if (topPct > 50) R(topLine);
   else if (topPct > 30) Y(topLine);
   else if (topPct > 0) G(topLine);
+  // GoPlus often leaves exchange wallets unlabeled, so they count toward the share. Say so under a
+  // warning; the warning stays, since nothing in the data proves a wallet belongs to an exchange.
+  const unlabeled = counted.filter((h) => !(h.tag || '').trim());
+  if (topPct > 30 && unlabeled.length) {
+    const biggest = (Math.max(...unlabeled.map((h) => +h.percent || 0)) * 100).toFixed(1);
+    const cex = !isSol && yes(sec.is_in_cex?.listed) ? (sec.is_in_cex.cex_list || []).filter(Boolean) : [];
+    lines.push(`ℹ️ May include exchange wallets: ${unlabeled.length} of ${counted.length} have no label (largest ${biggest}%)${cex.length ? `; GoPlus lists it on ${andList(cex)}` : ''}`);
+  }
   // Holder count from GoPlus only, on every chain, and the card says so. RugCheck counts differently
   // (2,118,440 against GoPlus's 1,020,041 for BONK on 2026-11-27), so the two are never mixed.
   if (+sec.holder_count) lines.push(`👥 ${plural(+sec.holder_count, 'holder')} (GoPlus)`);
@@ -221,7 +239,7 @@ export function renderCard({ addr, chain, pair, sec, rc, rcFailed, secSource, se
   else if (yellow > 0) verdict = `🟡 Caution · ${warnings(yellow)}`;
   else if (secSource === 'honeypot.is') verdict = '⚠️ Only the honeypot, tax and source-code checks ran (backup source). Check again later for the full list.';
   // Green needs a pair, a liquidity-lock reading and the full contract data, not just two passes.
-  else if (green >= 2 && secLoaded && pair && lpKnown && !(isSol && rcFailed)) verdict = `🟢 No red flags · ${plural(green, 'check')} passed`;
+  else if (green >= 2 && secLoaded && pair && lpKnown && !(isSol && rcFailed)) verdict = `🟢 No alarms raised · ${plural(green, 'check')} passed`;
   else if (secLoaded) verdict = '⚠️ No red flags, but too few checks ran or passed to call it clean (new token, no liquidity-lock data, or a source didn\'t answer). Don\'t read this as safe.';
   else verdict = pair
     ? '⚠️ The contract checks are missing. Don\'t read this as safe.'
