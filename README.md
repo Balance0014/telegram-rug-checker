@@ -155,3 +155,7 @@ Issues and pull requests are welcome. If the card gets a token wrong, open an is
 ## License
 
 MIT
+
+---
+
+**More from [Balance Zhao](https://github.com/Balance0014):** [Post-quantum blockchain map](https://github.com/Balance0014/post-quantum-blockchains) (open for submissions) · [claim-check](https://github.com/Balance0014/claude-code-claim-check) · [when-to-clear](https://github.com/Balance0014/claude-code-when-to-clear) · [one-person-ai-company](https://github.com/Balance0014/one-person-ai-company) · [reddit-lead-finder](https://github.com/Balance0014/reddit-lead-finder)
